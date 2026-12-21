@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Horse Life 有志攻略マップ</title>
+  <link rel="stylesheet" href="https://unpkg.com" />
+  <style>
+    :root {
+      --panel-width: clamp(180px, 24vw, 270px);
+      --font-xs: clamp(10px, 1.3vmin, 12px);
+      --font-sm: clamp(11px, 1.5vmin, 13px);
+      --pad-sm: clamp(4px, 0.8vmin, 8px);
+      --bg-panel: rgba(22, 26, 34, 0.9);
+      --border-panel: rgba(255, 255, 255, 0.18);
+      --accent: #4cc9f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100dvw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #12151c;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f1f5f9;
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      background: #161a22;
+      z-index: 1;
+    }
+
+    .leaflet-marker-icon {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    #block-screen {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: #0f172a;
+      color: #f87171;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+    }
+    #block-screen h1 { font-size: 1.4rem; margin-bottom: 10px; }
+    #block-screen p { color: #cbd5e1; font-size: 0.95rem; }
+
+    #top-left-panel {
+      position: fixed;
+      top: clamp(8px, 1.5vmin, 14px);
+      left: clamp(8px, 1.5vmin, 14px);
+      width: var(--panel-width);
+      max-height: calc(100dvh - 28px);
+      background: var(--bg-panel);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border-panel);
+      border-radius: 8px;
+      padding: var(--pad-sm);
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: var(--pad-sm);
+      font-size: var(--font-sm);
+      box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border-panel);
+      padding-bottom: 4px;
+    }
+    .panel-title { font-weight: 700; font-size: var(--font-sm); }
+    .badge {
+      font-size: var(--font-xs);
+      background: rgba(76, 201, 240, 0.2);
+      color: var(--accent);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .map-selector {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+    }
+    .map-btn {
+      background: #262c3a;
+      color: #cbd5e1;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      padding: 4px 2px;
+      font-size: var(--font-xs);
+      cursor: pointer;
+      text-align: center;
+    }
+    .map-btn.active {
+      background: #1d4ed8;
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: bold;
+    }
+
+    .layer-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      align-items: center;
+      font-size: var(--font-xs);
+    }
+    .toggle-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #262c3a;
+      padding: 3px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .cave-exit-btn {
+      display: none;
+      background: #b91c1c;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 3px 6px;
+      font-size: var(--font-xs);
+      cursor: pointer;
+      font-weight: bold;
+    }
+
+    #pin-search {
+      width: 100%;
+      padding: 5px 7px;
+      border-radius: 4px;
+      border: 1px solid var(--border-panel);
+      background: #0f131a;
+      color: #fff;
+      font-size: var(--font-xs);
+    }
+    #pin-search:focus { outline: 1px solid var(--accent); }
+
+    .filter-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      overflow-y: auto;
+      max-height: 28dvh;
+    }
+    .filter-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255,255,255,0.04);
+      padding: 3px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: var(--font-xs);
+    }
+    .filter-item:hover { background: rgba(255,255,255,0.1); }
+    .filter-left { display: flex; align-items: center; gap: 6px; }
+    .dot-sample {
+      width: 12px;
+      height: 12px;
+      image-rendering: pixelated;
+      display: inline-block;
+    }
+
+    #pc-controls {
+      display: none;
+      border-top: 1px solid var(--border-panel);
+      padding-top: 5px;
+      font-size: var(--font-xs);
+      color: #94a3b8;
+    }
+    .pc-mode-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .key-hint {
+      display: inline-block;
+      background: #334155;
+      color: #f8fafc;
+      padding: 0 4px;
+      border-radius: 3px;
+      font-family: monospace;
+      font-size: 10px;
+    }
+    body.command-cursor #map { cursor: crosshair; }
+  </style>
+</head>
+<body>
+
+  <div id="block-screen">
+    <h1>アクセス非対応デバイス</h1>
+    <p>Nintendo Switch版ブラウザからの接続は禁止されています。<br>PCまたはスマートフォンからアクセスしてください。</p>
+  </div>
+
+  <aside id="top-left-panel">
+    <div class="panel-header">
+      <span class="panel-title">Horse Life Map</span>
+      <span id="env-badge" class="badge">検出中...</span>
+    </div>
+
+    <div class="map-selector">
+      <button class="map-btn active" data-map="map1" onclick="switchMap('map1')">マップ1 (3層)</button>
+      <button class="map-btn" data-map="map2" onclick="switchMap('map2')">マップ2 (2層)</button>
+      <button class="map-btn" data-map="map3" onclick="switchMap('map3')">マップ3 (1層)</button>
+    </div>
+
+    <div class="layer-controls">
+      <label id="sky-toggle-wrap" class="toggle-chip">
+        <input type="checkbox" id="toggle-sky" checked onchange="toggleSkyLayer(this.checked)" />
+        <span>浮島層 (透過)</span>
+      </label>
+      <button id="btn-exit-cave" class="cave-exit-btn" onclick="exitCave()">▲ 洞窟を出る</button>
+    </div>
+
+    <input type="text" id="pin-search" placeholder="ピン名・種族を検索..." oninput="renderPins()" />
+
+    <div class="filter-list" id="category-filters"></div>
+
+    <div id="pc-controls">
+      <div class="pc-mode-row">
+        <span>操作: <strong id="pc-mode-label">カーソル式</strong></span>
+        <button class="map-btn" style="padding:2px 6px;" onclick="togglePcMode()">切替 (<span class="key-hint">Tab</span>)</button>
+      </div>
+      <div id="keybind-guide"></div>
+    </div>
+  </aside>
+
+  <div id="map"></div>
+
+  <script src="https://unpkg.com"></script>
+  <script>
+    const ua = navigator.userAgent || "";
+    const isSwitch = /Nintendo Switch|NintendoBrowser/i.test(ua);
+
+    if (isSwitch) {
+      document.getElementById("block-screen").style.display = "flex";
+      document.getElementById("top-left-panel").style.display = "none";
+      document.getElementById("map").style.display = "none";
+      throw new Error("Blocked device: Nintendo Switch");
+    }
+
+    const isMobile = /iPhone|iPad|iPod|Android/i.test(ua) || (navigator.maxTouchPoints > 1 && window.innerWidth < 1024);
+    let pcOperationMode = "cursor";
+    let keyboardLayout = "US";
+
+    async function detectKeyboardLayout() {
+      const lang = (navigator.language || "").toLowerCase();
+      if (lang.startsWith("ja")) keyboardLayout = "JIS";
+      if (navigator.keyboard && navigator.keyboard.getLayoutMap) {
+        try {
+          const layoutMap = await navigator.keyboard.getLayoutMap();
+          const bracketLeft = layoutMap.get("BracketLeft");
+          if (bracketLeft === "@") keyboardLayout = "JIS";
+          else if (bracketLeft === "[") keyboardLayout = "US";
+        } catch (e) {}
+      }
+      updateEnvBadge();
+      updateKeybindGuide();
+    }
+
+    function updateEnvBadge() {
+      const badge = document.getElementById("env-badge");
+      if (isMobile) {
+        badge.textContent = "Mobile";
+      } else {
+        badge.textContent = `PC (${keyboardLayout})`;
+        document.getElementById("pc-controls").style.display = "block";
+      }
+    }
+
+    function createPixelSvgIcon(color, symbol) {
+      const svg = `<svg xmlns="http://w3.org" width="16" height="16" shape-rendering="crispEdges">
+        <rect x="2" y="2" width="12" height="12" fill="${color}" stroke="#000" stroke-width="2"/>
+        <text x="8" y="12" font-size="9" font-family="monospace" font-weight="bold" fill="#fff" text-anchor="middle">${symbol}</text>
+      </svg>`;
+      return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    }
+
+    const PIN_CATEGORIES = {
+      chest:   { label: "デイリー宝箱", color: "#f59e0b", iconUrl: createPixelSvgIcon("#f59e0b", "C"), enabled: true },
+      unicorn: { label: "ユニコーン",   color: "#ec4899", iconUrl: createPixelSvgIcon("#ec4899", "U"), enabled: true },
+      kelpie:  { label: "ケルピー",     color: "#06b6d4", iconUrl: createPixelSvgIcon("#06b6d4", "K"), enabled: true },
+      caveEnt: { label: "洞窟入口",     color: "#8b5cf6", iconUrl: createPixelSvgIcon("#8b5cf6", "▼"), enabled: true }
+    };
+
+    const MAPS_CONFIG = {
+      map1: {
+        name: "メインワールド",
+        layersCount: 3,
+        bounds: [[0, 0], [1000, 1000]],
+        groundImg: "map1_ground.webp",
+        skyImg: "map1_sky.webp",
+        caveImg: "map1_cave.webp",
+        pins: [
+          { id: 1, layer: "ground", cat: "chest",   name: "草原の宝箱", coords:, desc: "岩陰にあるデイリー宝箱" },
+          { id: 2, layer: "ground", cat: "unicorn", name: "ユニコーンスポーン", coords:, desc: "高確率出現ポイント" },
+          { id: 3, layer: "sky",    cat: "chest",   name: "浮島の隠し宝箱", coords:, desc: "浮島層の東端" },
+          { id: 4, layer: "ground", cat: "caveEnt", name: "水晶洞窟の入口", coords:, desc: "タップすると洞窟層を表示", opensCave: true },
+          { id: 5, layer: "cave",   cat: "kelpie",  name: "洞窟内ケルピー", coords:, desc: "洞窟内部の地底湖" },
