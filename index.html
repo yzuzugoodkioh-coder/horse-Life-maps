@@ -58,8 +58,29 @@
     .subtle, .help { color: var(--muted); font-size: .8rem; line-height: 1.5; }
     .edit-lock { color: #fbbf24; font-size: .8rem; }
     .group { display: grid; gap: 7px; }
-    .map-tabs, .layer-tabs { display: grid; justify-items: start; gap: 8px; }
-    .map-tabs button, .layer-tabs button { width: 72px; height: 72px; min-height: 72px; font-size: .8rem; }
+    .maps-toggle { display: flex; width: 100%; height: 46px; min-height: 46px; align-items: center; justify-content: space-between; padding: 8px 14px; border-radius: 24px; text-align: left; }
+    .maps-chevron { transition: transform .25s ease; }
+    .maps-toggle[aria-expanded="true"] .maps-chevron { transform: rotate(90deg); }
+    .map-tabs-panel { max-height: 0; overflow: hidden; opacity: 0; visibility: hidden; transition: max-height .35s ease, opacity .2s ease, visibility .35s; }
+    .map-tabs-panel.is-open { max-height: 76px; opacity: 1; visibility: visible; }
+    .map-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      width: 100%;
+      padding: 5px;
+      border: 1px solid #6b7280;
+      border-radius: 999px;
+      background: #374151;
+    }
+    .map-tabs button { width: 100%; height: 52px; min-height: 52px; padding: 4px; border-color: transparent; background: transparent; font-size: .8rem; }
+    .map-tabs-panel.is-open .map-tabs { animation: map-bar-reveal .38s ease-out both; }
+    @keyframes map-bar-reveal {
+      from { clip-path: inset(0 100% 0 0 round 999px); transform: translateX(-14px); }
+      to { clip-path: inset(0 0 0 0 round 999px); transform: translateX(0); }
+    }
+    .layer-tabs { display: grid; justify-items: start; gap: 8px; }
+    .layer-tabs button { width: 72px; height: 72px; min-height: 72px; font-size: .8rem; }
     #search { width: 100%; min-height: 38px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #111827; color: inherit; }
     .category-list { display: grid; gap: 5px; }
     .category-option { display: flex; align-items: center; gap: 8px; min-height: 30px; color: #e5e7eb; font-size: .85rem; }
@@ -105,6 +126,10 @@
       pointer-events: none;
     }
     .map-hint { padding: 7px 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .8rem; }
+    @media (prefers-reduced-motion: reduce) {
+      .maps-chevron, .map-tabs-panel { transition: none; }
+      .map-tabs-panel.is-open .map-tabs { animation: none; }
+    }
 
     @media (max-width: 720px) {
       .app { grid-template-columns: 1fr; grid-template-rows: auto minmax(55vh, 1fr); }
@@ -127,8 +152,13 @@
       </header>
 
       <section class="group" aria-labelledby="map-heading">
-        <h2 id="map-heading">Maps</h2>
-        <div class="map-tabs" id="map-tabs" role="group" aria-label="Select a map"></div>
+        <button id="maps-toggle" class="maps-toggle" type="button" aria-expanded="false" aria-controls="map-tabs-panel">
+          <span id="map-heading">Maps</span>
+          <span class="maps-chevron" aria-hidden="true">›</span>
+        </button>
+        <div id="map-tabs-panel" class="map-tabs-panel" inert>
+          <div class="map-tabs" id="map-tabs" role="group" aria-label="Select a map"></div>
+        </div>
       </section>
 
       <section class="group" aria-labelledby="layer-heading">
@@ -216,6 +246,8 @@
     const elements = {
       map: document.getElementById("map"),
       mapTabs: document.getElementById("map-tabs"),
+      mapTabsPanel: document.getElementById("map-tabs-panel"),
+      mapsToggle: document.getElementById("maps-toggle"),
       layerTabs: document.getElementById("layer-tabs"),
       mapTitle: document.getElementById("map-title"),
       categoryList: document.getElementById("category-list"),
@@ -249,9 +281,17 @@
           state.map = id;
           state.layer = MAPS[id].layers[0];
           state.selectedPinId = null;
+          setMapTabsOpen(false);
           render();
+          elements.mapsToggle.focus();
         }));
       }
+    }
+
+    function setMapTabsOpen(open) {
+      elements.mapTabsPanel.classList.toggle("is-open", open);
+      elements.mapTabsPanel.inert = !open;
+      elements.mapsToggle.setAttribute("aria-expanded", String(open));
     }
 
     function renderLayerTabs() {
@@ -397,6 +437,9 @@
     }, { passive: false });
 
     elements.search.addEventListener("input", renderPins);
+    elements.mapsToggle.addEventListener("click", () => {
+      setMapTabsOpen(!elements.mapTabsPanel.classList.contains("is-open"));
+    });
     document.getElementById("reset-view").addEventListener("click", () => {
       state.viewBox = { x: 0, y: 0, width: MAP_WIDTH, height: MAP_HEIGHT };
       render();
